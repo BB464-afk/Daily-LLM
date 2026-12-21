@@ -1,0 +1,490 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   HB Pulse — Verified Hidden Brains Editorial Design System
+   Brand tokens derived from https://www.hiddenbrains.com/:
+     - Deep Navy (theme-color): #042940
+     - Logo Navy:               #283577
+     - Brand Crimson Accent:    #FC3441
+     - Logo / Tech Blue:        #1287C4 / #0086C3
+     - Logo Green (sparingly):  #27A64A
+     - Editorial Serif:         Inria Serif
+     - UI / Body Sans:          Roboto
+   ========================================================================== */
+
+:root {
+  /* Automatic system theme adaptation (overridden by <meta name="color-scheme">) */
+  color-scheme: light dark;
+
+  /* Raw brand palette */
+  --hb-navy-deep: #042940;
+  --hb-navy: #283577;
+  --hb-blue: #1287c4;
+  --hb-blue-deep: #006ea8;
+  --hb-crimson: #fc3441;
+  --hb-crimson-aa-light: #c21f2b;
+  --hb-crimson-aa-dark: #ff7b84;
+  --hb-green-light: #1e7f3a;
+  --hb-green-dark: #58c978;
+
+  /* Raw surface & ink tokens */
+  --canvas-light: #fafaf8;
+  --canvas-dark: #0e1116;
+
+  --surface-light: #ffffff;
+  --surface-dark: #151a22;
+
+  --surface-subtle-light: #f2f3f5;
+  --surface-subtle-dark: #1c232d;
+
+  --surface-hover-light: #eceef1;
+  --surface-hover-dark: #232c38;
+
+  --border-light: #e2e5e9;
+  --border-dark: #28313e;
+
+  --border-strong-light: #c9cfd8;
+  --border-strong-dark: #3b4657;
+
+  --ink-light: #121212;
+  --ink-dark: #f2f4f7;
+
+  --ink-secondary-light: #3f4650;
+  --ink-secondary-dark: #c0c8d2;
+
+  --ink-muted-light: #636b76;
+  --ink-muted-dark: #939ead;
+
+  --example-bg-light: #eff6fb;
+  --example-bg-dark: #10202d;
+  --example-border-light: #b9d9ec;
+  --example-border-dark: #1f4d6b;
+
+  --client-bg-light: #f3f5fa;
+  --client-bg-dark: #161d2b;
+  --client-border-light: #d2daf0;
+  --client-border-dark: #2a3958;
+
+  --demo-bg-light: #fff6e6;
+  --demo-bg-dark: #2a2010;
+  --demo-border-light: #e8c77b;
+  --demo-border-dark: #6b521f;
+  --demo-ink-light: #704b04;
+  --demo-ink-dark: #f2cc7b;
+
+  /* Default (light) fallbacks before @supports (light-dark()) */
+  --bg-canvas: var(--canvas-light);
+  --bg-surface: var(--surface-light);
+  --bg-subtle: var(--surface-subtle-light);
+  --bg-hover: var(--surface-hover-light);
+  --border: var(--border-light);
+  --border-strong: var(--border-strong-light);
+  --ink: var(--ink-light);
+  --ink-secondary: var(--ink-secondary-light);
+  --ink-muted: var(--ink-muted-light);
+  --accent-brand: var(--hb-crimson-aa-light);
+  --accent-blue: var(--hb-blue-deep);
+  --accent-navy: var(--hb-navy-deep);
+  --accent-green: var(--hb-green-light);
+  --example-bg: var(--example-bg-light);
+  --example-border: var(--example-border-light);
+  --client-bg: var(--client-bg-light);
+  --client-border: var(--client-border-light);
+  --demo-bg: var(--demo-bg-light);
+  --demo-border: var(--demo-border-light);
+  --demo-ink: var(--demo-ink-light);
+  --header-bg: rgba(250, 250, 248, 0.92);
+  --shadow-subtle: 0 1px 2px rgba(4, 41, 64, 0.05);
+  --shadow-card: 0 6px 24px rgba(4, 41, 64, 0.06);
+  --scrollbar-track: #f0f1f3;
+  --scrollbar-thumb: #b4bcc6;
+
+  @media (prefers-color-scheme: dark) {
+    --bg-canvas: var(--canvas-dark);
+    --bg-surface: var(--surface-dark);
+    --bg-subtle: var(--surface-subtle-dark);
+    --bg-hover: var(--surface-hover-dark);
+    --border: var(--border-dark);
+    --border-strong: var(--border-strong-dark);
+    --ink: var(--ink-dark);
+    --ink-secondary: var(--ink-secondary-dark);
+    --ink-muted: var(--ink-muted-dark);
+    --accent-brand: var(--hb-crimson-aa-dark);
+    --accent-blue: #58b8eb;
+    --accent-navy: #d9e6f2;
+    --accent-green: var(--hb-green-dark);
+    --example-bg: var(--example-bg-dark);
+    --example-border: var(--example-border-dark);
+    --client-bg: var(--client-bg-dark);
+    --client-border: var(--client-border-dark);
+    --demo-bg: var(--demo-bg-dark);
+    --demo-border: var(--demo-border-dark);
+    --demo-ink: var(--demo-ink-dark);
+    --header-bg: rgba(14, 17, 22, 0.92);
+    --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.35);
+    --scrollbar-track: #151a22;
+    --scrollbar-thumb: #465264;
+  }
+
+  /* Reflect manual override from <meta name="color-scheme"> back to CSS */
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --bg-canvas: light-dark(var(--canvas-light), var(--canvas-dark));
+    --bg-surface: light-dark(var(--surface-light), var(--surface-dark));
+    --bg-subtle: light-dark(
+      var(--surface-subtle-light),
+      var(--surface-subtle-dark)
+    );
+    --bg-hover: light-dark(var(--surface-hover-light), var(--surface-hover-dark));
+    --border: light-dark(var(--border-light), var(--border-dark));
+    --border-strong: light-dark(
+      var(--border-strong-light),
+      var(--border-strong-dark)
+    );
+    --ink: light-dark(var(--ink-light), var(--ink-dark));
+    --ink-secondary: light-dark(
+      var(--ink-secondary-light),
+      var(--ink-secondary-dark)
+    );
+    --ink-muted: light-dark(var(--ink-muted-light), var(--ink-muted-dark));
+    --accent-brand: light-dark(
+      var(--hb-crimson-aa-light),
+      var(--hb-crimson-aa-dark)
+    );
+    --accent-blue: light-dark(var(--hb-blue-deep), #58b8eb);
+    --accent-navy: light-dark(var(--hb-navy-deep), #e0ecf7);
+    --accent-green: light-dark(var(--hb-green-light), var(--hb-green-dark));
+    --example-bg: light-dark(var(--example-bg-light), var(--example-bg-dark));
+    --example-border: light-dark(
+      var(--example-border-light),
+      var(--example-border-dark)
+    );
+    --client-bg: light-dark(var(--client-bg-light), var(--client-bg-dark));
+    --client-border: light-dark(
+      var(--client-border-light),
+      var(--client-border-dark)
+    );
+    --demo-bg: light-dark(var(--demo-bg-light), var(--demo-bg-dark));
+    --demo-border: light-dark(var(--demo-border-light), var(--demo-border-dark));
+    --demo-ink: light-dark(var(--demo-ink-light), var(--demo-ink-dark));
+    --header-bg: light-dark(
+      rgba(250, 250, 248, 0.92),
+      rgba(14, 17, 22, 0.92)
+    );
+    --shadow-subtle: light-dark(
+      0 1px 2px rgba(4, 41, 64, 0.05),
+      0 1px 2px rgba(0, 0, 0, 0.35)
+    );
+    --shadow-card: light-dark(
+      0 6px 24px rgba(4, 41, 64, 0.06),
+      0 10px 28px rgba(0, 0, 0, 0.35)
+    );
+    --scrollbar-track: light-dark(#f0f1f3, #151a22);
+    --scrollbar-thumb: light-dark(#b4bcc6, #465264);
+  }
+
+  accent-color: var(--accent-blue);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+/* Tailwind v4 theme bridge */
+@theme inline {
+  --font-sans: var(--font-roboto), "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-inria-serif), "Inria Serif", Georgia, Cambria, serif;
+}
+
+/* Base document styles */
+html {
+  background-color: var(--bg-canvas);
+  color: var(--ink);
+  font-family: var(--font-roboto), "Roboto", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-padding-top: 4.5rem;
+}
+
+body {
+  min-height: 100svh;
+  background-color: var(--bg-canvas);
+  color: var(--ink);
+  overflow-x: clip;
+}
+
+/* Subtle selection highlighting aligned with brand blue */
+::selection {
+  background-color: color-mix(in srgb, var(--hb-blue) 24%, transparent);
+  color: var(--ink);
+}
+
+/* Editorial logo theme swap (follows <meta name="color-scheme"> AND OS) */
+.hb-logo-dark-mode {
+  display: none;
+}
+.hb-logo-light-mode {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"]))
+    .hb-logo-light-mode {
+    display: none;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"]))
+    .hb-logo-dark-mode {
+    display: block;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .hb-logo-light-mode {
+  display: none;
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .hb-logo-dark-mode {
+  display: block;
+}
+
+/* Accessible focus outlines */
+:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Skip link */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  background-color: var(--hb-navy-deep);
+  color: #ffffff;
+  padding: 0.625rem 1rem;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: top 0.15s ease;
+}
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+/* Editorial headline & body typography */
+.font-editorial {
+  font-family: var(--font-inria-serif), "Inria Serif", Georgia, Cambria, serif;
+}
+
+.article-prose {
+  max-width: 66ch;
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--ink-secondary);
+}
+
+.article-prose p + p {
+  margin-top: 0.9rem;
+}
+
+/* Native accordion / <details> styling per Modern Web Guidance */
+.hb-details {
+  border-top: 1px solid var(--border);
+}
+.hb-details:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.hb-details > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.95rem 0.25rem;
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 0.95rem;
+  color: var(--ink);
+  transition: color 0.15s ease;
+}
+.hb-details > summary::-webkit-details-marker {
+  display: none;
+}
+.hb-details > summary:hover {
+  color: var(--accent-blue);
+}
+
+.hb-details > summary .hb-chevron {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: var(--ink-muted);
+  transform: rotate(-90deg);
+}
+.hb-details[open] > summary .hb-chevron {
+  transform: rotate(0deg);
+  color: var(--accent-blue);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hb-details > summary .hb-chevron {
+    transition: transform 0.2s ease, color 0.15s ease;
+  }
+
+  .hb-details::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+  .hb-details:not([open])::details-content {
+    block-size: 0;
+  }
+}
+
+/* Subtle reading progress indicator (compositor transform only) */
+.reading-progress-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 60;
+  background: transparent;
+  pointer-events: none;
+}
+
+.reading-progress-bar {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--hb-blue) 0%,
+    var(--hb-crimson) 100%
+  );
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    @keyframes hb-grow-progress {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    .reading-progress-bar--scroll {
+      animation: hb-grow-progress auto linear;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
+/* Thin scrollbar fallback for older WebKit/Blink browsers */
+@supports not (scrollbar-color: auto) {
+  .hb-scroller::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .hb-scroller::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  .hb-scroller::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+}
+
+/* Utility classes for semantic CSS variable usage */
+.bg-canvas {
+  background-color: var(--bg-canvas);
+}
+.bg-surface {
+  background-color: var(--bg-surface);
+}
+.bg-subtle {
+  background-color: var(--bg-subtle);
+}
+.bg-header {
+  background-color: var(--header-bg);
+}
+.border-hairline {
+  border-color: var(--border);
+}
+.border-strong {
+  border-color: var(--border-strong);
+}
+.text-ink {
+  color: var(--ink);
+}
+.text-ink-secondary {
+  color: var(--ink-secondary);
+}
+.text-ink-muted {
+  color: var(--ink-muted);
+}
+.text-accent-brand {
+  color: var(--accent-brand);
+}
+.text-accent-blue {
+  color: var(--accent-blue);
+}
+.text-accent-navy {
+  color: var(--accent-navy);
+}
+.text-accent-green {
+  color: var(--accent-green);
+}
+
+.hb-example-callout {
+  background-color: var(--example-bg);
+  border: 1px solid var(--example-border);
+  border-left: 3.5px solid var(--hb-blue);
+}
+
+.hb-client-callout {
+  background-color: var(--client-bg);
+  border: 1px solid var(--client-border);
+  border-left: 3.5px solid var(--hb-navy);
+}
+
+.hb-demo-banner {
+  background-color: var(--demo-bg);
+  border-bottom: 1px solid var(--demo-border);
+  color: var(--demo-ink);
+}
+
+.hover-surface:hover {
+  background-color: var(--bg-hover);
+}
+
+/* Hide scrollbars sparingly only where appropriate */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
