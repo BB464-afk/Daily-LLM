@@ -173,6 +173,9 @@ const NewsSchema = z.object({
   relatedNewsIds: z.array(z.string()),
   example: z.string(),
   clientApplication: z.string(),
+  whatIsIt: z.string(),
+  whatsNew: z.string(),
+  competitiveComparison: z.string(),
 });
 
 const SourceSchema = z.object({
@@ -459,6 +462,25 @@ export function parseRepositorySheets(input: {
           "Client application",
           "Client applications",
         ]),
+        // Enriched columns X, Y, Z (optional for backward compatibility with legacy rows)
+        whatIsIt: getCell(row, headers, [
+          "What is the tool / model?",
+          "What is the tool / model",
+          "What is the tool model",
+          "What is it?",
+          "What is it",
+        ]),
+        whatsNew: getCell(row, headers, [
+          "What's new?",
+          "What's new",
+          "Whats new?",
+          "Whats new",
+        ]),
+        competitiveComparison: getCell(row, headers, [
+          "Competitive comparison",
+          "Competitive Comparison",
+          "Comparison",
+        ]),
       };
 
       const parsed = NewsSchema.safeParse(candidate);
@@ -475,10 +497,15 @@ export function parseRepositorySheets(input: {
       const exampleKind = classifyExampleKind(parsed.data.example);
       const estimatedMinutes = estimateReadingMinutes([
         parsed.data.headline,
+        parsed.data.whatIsIt,
+        parsed.data.whatsNew,
         parsed.data.quickSummary,
         parsed.data.businessRelevance,
         parsed.data.example,
         parsed.data.clientApplication,
+        parsed.data.availabilityStatus,
+        parsed.data.pricingAccess,
+        parsed.data.competitiveComparison,
         parsed.data.detailedAnalysis,
       ]);
 
@@ -522,8 +549,13 @@ export function parseRepositorySheets(input: {
     return a.newsId.localeCompare(b.newsId);
   });
 
-  // Keep only editions that have at least one published article, or the latest edition if empty
-  const latestEdition = editions[0] ?? null;
+  // Prefer the newest Published edition that actually contains published news,
+  // so an empty Published placeholder row never blanks out The Daily Brief.
+  const editionIdsWithNews = new Set(publishedNews.map((n) => n.editionId));
+  const latestEdition =
+    editions.find((e) => editionIdsWithNews.has(e.editionId)) ??
+    editions[0] ??
+    null;
 
   return {
     editions,

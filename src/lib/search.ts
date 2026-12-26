@@ -39,9 +39,27 @@ const SEARCH_FIELDS: FieldSpec[] = [
   },
   {
     field: "quickSummary",
-    label: "What happened",
+    label: "Quick summary",
     weight: 4,
     getText: (i) => i.quickSummary,
+  },
+  {
+    field: "whatIsIt",
+    label: "What is it",
+    weight: 4,
+    getText: (i) => i.whatIsIt,
+  },
+  {
+    field: "whatsNew",
+    label: "What's new",
+    weight: 5,
+    getText: (i) => i.whatsNew,
+  },
+  {
+    field: "competitiveComparison",
+    label: "Competitive comparison",
+    weight: 4,
+    getText: (i) => i.competitiveComparison,
   },
   {
     field: "example",
@@ -204,11 +222,15 @@ export function searchNews(
             ? 1
             : spec.field === "example" || spec.field === "clientApplication"
               ? 6
-              : spec.field === "quickSummary" || spec.field === "businessRelevance"
-                ? 4
-                : spec.field === "detailedAnalysis"
-                  ? 3
-                  : 2;
+              : spec.field === "whatsNew" || spec.field === "competitiveComparison"
+                ? 5
+                : spec.field === "quickSummary" ||
+                    spec.field === "businessRelevance" ||
+                    spec.field === "whatIsIt"
+                  ? 4
+                  : spec.field === "detailedAnalysis"
+                    ? 3
+                    : 2;
 
         if (!bestSnippet || snippetPriority > bestSnippet.priority) {
           bestSnippet = {
@@ -255,23 +277,107 @@ export function searchNews(
 }
 
 /**
- * Formats plain-text article summary for copying to clipboard (no AI required).
+ * Formats the complete daily intelligence brief for pasting into Microsoft Teams.
+ * Always includes every required section regardless of which research tab is selected.
+ * Never exposes internal HTML or component markup.
+ */
+export function formatTeamsBriefText(
+  item: NewsItem,
+  displayDate?: string,
+): string {
+  const productLabel = item.productOrModel?.trim() || item.provider?.trim();
+  const whatIsHeading = productLabel
+    ? `What is ${productLabel}?`
+    : "What is this tool / model?";
+
+  const lines: string[] = [
+    item.headline,
+    `Announcement date: ${displayDate || item.announcementDateIst}`,
+    "",
+  ];
+
+  // What is [product/model]? (Column X)
+  if (item.whatIsIt.trim()) {
+    lines.push(whatIsHeading, item.whatIsIt.trim(), "");
+  } else if (item.quickSummary.trim()) {
+    lines.push(whatIsHeading, item.quickSummary.trim(), "");
+  }
+
+  // What's new? (Column Y)
+  if (item.whatsNew.trim()) {
+    lines.push("What's new?", item.whatsNew.trim(), "");
+  } else if (item.quickSummary.trim()) {
+    lines.push("What's new?", item.quickSummary.trim(), "");
+  }
+
+  // Example (Column V)
+  if (item.example.trim()) {
+    const label =
+      item.exampleKind === "documented"
+        ? "Example (documented implementation)"
+        : "Example (hypothetical)";
+    lines.push(label, item.example.trim(), "");
+  }
+
+  // Why it matters (Column J)
+  if (item.businessRelevance.trim()) {
+    lines.push("Why it matters", item.businessRelevance.trim(), "");
+  }
+
+  // Availability (Column K)
+  if (item.availabilityStatus.trim()) {
+    lines.push("Availability", item.availabilityStatus.trim(), "");
+  }
+
+  // Competitive comparison (Column Z, plus pricing from Column L when not already included)
+  const compParts: string[] = [];
+  if (item.competitiveComparison.trim()) {
+    compParts.push(item.competitiveComparison.trim());
+  }
+  const pricing = item.pricingAccess.trim();
+  if (pricing) {
+    const compLower = item.competitiveComparison.toLowerCase();
+    const pricingLower = pricing.toLowerCase();
+    const alreadyIncluded =
+      compLower.length > 0 &&
+      (compLower.includes(pricingLower) ||
+        pricingLower
+          .split(/[^a-z0-9$.]+/)
+          .filter((t) => /\$\d/.test(t))
+          .every((priceToken) => compLower.includes(priceToken)) &&
+          /\$\d/.test(pricingLower));
+    if (!alreadyIncluded) {
+      compParts.push(`Pricing & access: ${pricing}`);
+    }
+  }
+  if (compParts.length > 0) {
+    lines.push("Competitive comparison", compParts.join("\n"), "");
+  }
+
+  // Source (Column M and relevant supporting links)
+  const sourceUrls: string[] = [];
+  if (item.primarySourceUrl.trim()) {
+    sourceUrls.push(item.primarySourceUrl.trim());
+  }
+  for (const s of item.sources) {
+    if (s.url && !sourceUrls.includes(s.url)) {
+      sourceUrls.push(s.title && s.title !== s.url ? `${s.title}: ${s.url}` : s.url);
+    }
+  }
+  if (sourceUrls.length > 0) {
+    lines.push("Source", ...sourceUrls);
+  } else {
+    lines.push("Source", "No verified primary source URL recorded in the repository.");
+  }
+
+  return lines.join("\n").trim();
+}
+
+/**
+ * Legacy alias retained for existing callers.
  */
 export function formatArticleSummaryText(item: NewsItem): string {
-  const parts = [
-    item.headline,
-    [item.provider, item.productOrModel].filter(Boolean).join(" · "),
-    "",
-    "What happened?",
-    item.quickSummary || "—",
-  ];
-  if (item.businessRelevance) {
-    parts.push("", "Why does it matter?", item.businessRelevance);
-  }
-  if (item.primarySourceUrl) {
-    parts.push("", `Source: ${item.primarySourceUrl}`);
-  }
-  return parts.join("\n").trim();
+  return formatTeamsBriefText(item);
 }
 
 /**
@@ -288,8 +394,8 @@ export function formatClientDiscussionText(item: NewsItem): string {
 
   const sections = [header, ""];
 
-  if (item.quickSummary) {
-    sections.push("Context:", item.quickSummary, "");
+  if (item.whatIsIt || item.quickSummary) {
+    sections.push("Context:", item.whatIsIt || item.quickSummary, "");
   }
 
   if (item.example) {
@@ -310,8 +416,12 @@ export function formatClientDiscussionText(item: NewsItem): string {
     );
   }
 
+  sections.push(
+    "Note: Potential applications require technical, security and commercial validation before making client commitments.",
+  );
+
   if (item.primarySourceUrl) {
-    sections.push(`Reference: ${item.primarySourceUrl}`);
+    sections.push("", `Reference: ${item.primarySourceUrl}`);
   }
 
   return sections.join("\n").trim();

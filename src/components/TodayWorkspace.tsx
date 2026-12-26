@@ -2,22 +2,25 @@
 
 import {
   AlertCircle,
+  ArrowRight,
   Bookmark,
-  CalendarDays,
   CheckCircle2,
+  ChevronDown,
   Clock,
   ExternalLink,
-  Search,
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatIstDate, formatIstWindow } from "@/lib/dates";
+import { resolveDailyBriefEdition } from "@/lib/editions";
 import type { Edition, NewsItem, RepositorySnapshot } from "@/lib/types";
 import { ArticleView } from "./ArticleView";
 import { EmptyOrErrorState } from "./EmptyOrErrorState";
 import { usePreferences } from "./PreferencesProvider";
 import { ReadingProgress } from "./ReadingProgress";
+
+type RailFilter = "all" | "unread" | "key";
 
 interface TodayWorkspaceProps {
   snapshot: RepositorySnapshot;
@@ -28,39 +31,81 @@ export function TodayWorkspace({ snapshot, todayIstKey }: TodayWorkspaceProps) {
   const { isSaved, isRead, markRead, previousVisitIso, hydrated } =
     usePreferences();
 
-  const latestEdition: Edition | null = snapshot.latestEdition;
-  const editionNews = useMemo(() => {
-    if (!latestEdition) return [];
-    return snapshot.news.filter(
-      (item) => item.editionId === latestEdition.editionId,
-    );
-  }, [latestEdition, snapshot.news]);
+  const resolution = useMemo(
+    () =>
+      resolveDailyBriefEdition(snapshot.editions, snapshot.news, todayIstKey),
+    [snapshot.editions, snapshot.news, todayIstKey],
+  );
 
-  // Desktop split-pane keeps first story selected by default.
-  // Mobile opens vertical feed first and shows focused article on tap.
+  const [selectedEditionId, setSelectedEditionId] = useState<string | null>(
+    resolution.initialEdition?.editionId ?? null,
+  );
+
+  const activeEdition: Edition | null = useMemo(() => {
+    if (selectedEditionId) {
+      const match = snapshot.editions.find(
+        (e) => e.editionId === selectedEditionId,
+      );
+      if (match) return match;
+    }
+    return resolution.initialEdition;
+  }, [selectedEditionId, snapshot.editions, resolution.initialEdition]);
+
+  // Filter news strictly by Edition ID (never announcement date).
+  const editionNews = useMemo(() => {
+    if (!activeEdition) return [];
+    return snapshot.news.filter(
+      (item) => item.editionId === activeEdition.editionId,
+    );
+  }, [activeEdition, snapshot.news]);
+
+  const [railFilter, setRailFilter] = useState<RailFilter>("all");
+  const [editionDetailsOpen, setEditionDetailsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(
     editionNews[0]?.newsId ?? null,
   );
   const [mobileArticleOpen, setMobileArticleOpen] = useState(false);
   const readingPaneRef = useRef<HTMLDivElement | null>(null);
 
-  const selectedItem: NewsItem | null = useMemo(() => {
-    if (!selectedId) return editionNews[0] ?? null;
-    return (
-      editionNews.find((i) => i.newsId === selectedId) ??
-      snapshot.news.find((i) => i.newsId === selectedId) ??
-      editionNews[0] ??
-      null
-    );
-  }, [selectedId, editionNews, snapshot.news]);
+  const visibleRail = useMemo(() => {
+    if (railFilter === "unread" && hydrated) {
+      return editionNews.filter((i) => !isRead(i.newsId));
+    }
+    if (railFilter === "key") {
+      return editionNews.filter((i) => /high|critical|p1/i.test(i.priority));
+    }
+    return editionNews;
+  }, [editionNews, railFilter, hydrated, isRead]);
+
+  const selectedIndex = useMemo(() => {
+    const idx = editionNews.findIndex((i) => i.newsId === selectedId);
+    return idx >= 0 ? idx : 0;
+  }, [editionNews, selectedId]);
+
+  const selectedItem: NewsItem | null =
+    editionNews[selectedIndex] ?? editionNews[0] ?? null;
+
+  const prevItem = selectedIndex > 0 ? editionNews[selectedIndex - 1] : undefined;
+  const nextItem =
+    selectedIndex < editionNews.length - 1
+      ? editionNews[selectedIndex + 1]
+      : undefined;
 
   const totalMinutes = useMemo(
     () => editionNews.reduce((sum, item) => sum + item.estimatedMinutes, 0),
     [editionNews],
   );
 
-  const isLatestFromToday =
-    latestEdition !== null && latestEdition.editionDateIst === todayIstKey;
+  const isActiveFromToday =
+    activeEdition !== null && activeEdition.editionDateIst === todayIstKey;
+
+  const readCount = useMemo(
+    () => (hydrated ? editionNews.filter((item) => isRead(item.newsId)).length : 0),
+    [hydrated, editionNews, isRead],
+  );
+
+  const readPercent =
+    editionNews.length > 0 ? Math.round((readCount / editionNews.length) * 100) : 0;
 
   const newSinceLastVisitCount = useMemo(() => {
     if (!hydrated || !previousVisitIso) return 0;
@@ -72,12 +117,6 @@ export function TodayWorkspace({ snapshot, todayIstKey }: TodayWorkspaceProps) {
     }).length;
   }, [hydrated, previousVisitIso, editionNews]);
 
-  const readCount = useMemo(
-    () => (hydrated ? editionNews.filter((item) => isRead(item.newsId)).length : 0),
-    [hydrated, editionNews, isRead],
-  );
-
-  // Keyboard shortcuts: j / k to move between headlines in today's edition
   useEffect(() => {
     if (editionNews.length === 0) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -93,52 +132,52 @@ export function TodayWorkspace({ snapshot, todayIstKey }: TodayWorkspaceProps) {
         return;
       }
 
-      if (event.key === "j" || event.key === "k") {
-        const currentIdx = editionNews.findIndex(
-          (i) => i.newsId === selectedItem?.newsId,
-        );
-        const nextIdx =
-          event.key === "j"
-            ? Math.min(editionNews.length - 1, currentIdx + 1)
-            : Math.max(0, currentIdx - 1);
-        const next = editionNews[nextIdx];
-        if (next && next.newsId !== selectedItem?.newsId) {
-          event.preventDefault();
-          setSelectedId(next.newsId);
-          readingPaneRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-        }
+      if (event.key === "j" && nextItem) {
+        event.preventDefault();
+        setSelectedId(nextItem.newsId);
+        markRead(nextItem.newsId);
+      } else if (event.key === "k" && prevItem) {
+        event.preventDefault();
+        setSelectedId(prevItem.newsId);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [editionNews, selectedItem?.newsId]);
+  }, [editionNews.length, nextItem, prevItem, markRead]);
+
+  function handleSelectEdition(nextId: string) {
+    setSelectedEditionId(nextId);
+    const firstInEdition = snapshot.news.find((n) => n.editionId === nextId);
+    setSelectedId(firstInEdition?.newsId ?? null);
+    setRailFilter("all");
+    setMobileArticleOpen(false);
+  }
 
   function handleSelectStory(item: NewsItem) {
     setSelectedId(item.newsId);
     setMobileArticleOpen(true);
     markRead(item.newsId);
-    if (typeof window !== "undefined") {
-      if (window.innerWidth < 1024) {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      } else {
-        readingPaneRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "nearest",
-        });
-      }
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      readingPaneRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
     }
   }
 
-  if (!latestEdition || editionNews.length === 0) {
+  // Case: no Published editions at all (or unconfigured / API error)
+  if (!activeEdition) {
     return (
-      <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
-        <div className="border-b border-hairline pb-6">
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
-            {formatIstDate(todayIstKey, "long")} · IST
-          </p>
-          <h1 className="font-editorial mt-1.5 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+      <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
+        <div className="border-b border-hairline pb-4">
+          <h1 className="font-editorial text-3xl font-bold tracking-tight text-ink">
             The Daily Brief
           </h1>
+          <p className="mt-1 text-xs text-ink-muted">
+            {formatIstDate(todayIstKey, "long")} · IST
+          </p>
         </div>
         <EmptyOrErrorState meta={snapshot.meta} />
       </div>
@@ -146,276 +185,383 @@ export function TodayWorkspace({ snapshot, todayIstKey }: TodayWorkspaceProps) {
   }
 
   const windowLabel = formatIstWindow(
-    latestEdition.windowStartIso,
-    latestEdition.windowEndIso,
+    activeEdition.windowStartIso,
+    activeEdition.windowEndIso,
   );
+
+  const fallbackTarget = resolution.mostRecentWithNews;
+  const showFallbackLink =
+    fallbackTarget !== null &&
+    fallbackTarget.edition.editionId !== activeEdition.editionId;
 
   return (
     <>
-      <ReadingProgress />
+      {editionNews.length > 0 && <ReadingProgress />}
 
-      <div className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">
-        {/* Stale-cache / API degradation notice */}
+      <div className="mx-auto max-w-[1360px] px-4 pt-3 sm:px-6 lg:px-8">
         {snapshot.meta.isStale && snapshot.meta.errorMessage && (
           <div
             role="status"
-            className="mb-5 flex items-start gap-2 rounded-lg border border-[var(--demo-border)] bg-[var(--demo-bg)] px-4 py-2.5 text-xs text-[var(--demo-ink)]"
+            className="mb-2.5 flex items-center gap-2 rounded-lg border border-[var(--demo-border)] bg-[var(--demo-bg)] px-3 py-1.5 text-xs text-[var(--demo-ink)]"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{snapshot.meta.errorMessage}</span>
           </div>
         )}
 
-        {/* Editorial masthead header (hidden on mobile while reading a focused article) */}
+        {/* Ultra-compact single-row edition bar (always includes zero-news Published editions in switcher) */}
         <section
-          className={`border-b border-hairline pb-6 ${
+          className={`border-b border-hairline pb-2.5 ${
             mobileArticleOpen ? "hidden lg:block" : "block"
           }`}
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-            <div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-ink-muted">
-                <span className="inline-flex items-center gap-1.5 uppercase tracking-[0.12em]">
-                  <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Today in IST: {formatIstDate(todayIstKey, "long")}</span>
-                </span>
-                {newSinceLastVisitCount > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--example-bg)] px-2 py-0.5 text-[0.7rem] font-medium text-accent-blue">
-                    <Sparkles className="h-3 w-3" aria-hidden="true" />
-                    {newSinceLastVisitCount} new since last visit
-                  </span>
-                )}
-              </div>
-
-              <h1 className="font-editorial mt-2 text-[2.1rem] font-bold leading-[1.1] tracking-[-0.02em] text-ink sm:text-[2.65rem]">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h1 className="font-editorial text-[1.35rem] font-bold leading-none tracking-[-0.015em] text-ink sm:text-[1.5rem]">
                 The Daily Brief
               </h1>
+              <span aria-hidden="true" className="text-ink-muted">
+                ·
+              </span>
+
+              {resolution.allPublishedEditions.length > 1 ? (
+                <select
+                  aria-label="Select published edition"
+                  value={activeEdition.editionId}
+                  onChange={(e) => handleSelectEdition(e.target.value)}
+                  className="h-7 rounded-md border border-hairline bg-surface px-2 text-xs font-medium text-ink-secondary hover:border-[var(--hb-blue)] focus:border-[var(--hb-blue)] focus:outline-none"
+                >
+                  {resolution.allPublishedEditions.map(({ edition, count }) => (
+                    <option key={edition.editionId} value={edition.editionId}>
+                      {formatIstDate(edition.editionDateIst, "short")} ({count})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-xs font-medium text-ink-secondary">
+                  {formatIstDate(activeEdition.editionDateIst, "short")}
+                </span>
+              )}
+
+              {!isActiveFromToday && (
+                <span
+                  title={`No edition published today (${formatIstDate(todayIstKey, "short")} IST). Showing latest available edition.`}
+                  className="rounded-full border border-hairline bg-subtle px-2 py-px text-[0.65rem] font-medium text-ink-muted"
+                >
+                  Latest edition
+                </span>
+              )}
+
+              {newSinceLastVisitCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--example-bg)] px-2 py-px text-[0.65rem] font-medium text-accent-blue">
+                  <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                  {newSinceLastVisitCount} new
+                </span>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1 font-medium text-ink-secondary">
-                <span>
-                  Edition: {formatIstDate(latestEdition.editionDateIst, "short")}
-                </span>
-              </span>
+            <div className="flex items-center gap-3 text-[0.72rem] text-ink-muted">
               <span className="inline-flex items-center gap-1">
                 <span>
                   {editionNews.length}{" "}
-                  {editionNews.length === 1 ? "announcement" : "announcements"}
+                  {editionNews.length === 1 ? "story" : "stories"}
                 </span>
+                {editionNews.length > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <Clock className="h-3 w-3" aria-hidden="true" />
+                    <span>{totalMinutes}m</span>
+                  </>
+                )}
               </span>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{totalMinutes} min brief</span>
-              </span>
-              {hydrated && readCount > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 text-accent-green">
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
-                      {readCount}/{editionNews.length} read
-                    </span>
+
+              {hydrated && editionNews.length > 0 && (
+                <span className="hidden items-center gap-1.5 sm:inline-flex">
+                  <span
+                    className="h-1 w-12 overflow-hidden rounded-full bg-subtle"
+                    aria-hidden="true"
+                  >
+                    <span
+                      className="block h-full rounded-full bg-[var(--accent-green)] transition-all duration-300"
+                      style={{ width: `${readPercent}%` }}
+                    />
                   </span>
-                </>
+                  <span className="tabular-nums text-[0.68rem]">
+                    {readCount}/{editionNews.length}
+                  </span>
+                </span>
               )}
+
+              <button
+                type="button"
+                onClick={() => setEditionDetailsOpen((prev) => !prev)}
+                aria-expanded={editionDetailsOpen}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[0.7rem] font-medium text-ink-secondary transition-colors hover-surface hover:text-ink"
+              >
+                <span>Edition info</span>
+                <ChevronDown
+                  className={`h-3 w-3 transition-transform ${
+                    editionDetailsOpen ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
             </div>
           </div>
 
-          {/* Honest date transparency if latest edition isn't today */}
-          {!isLatestFromToday && (
-            <p className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle px-3 py-1.5 text-xs text-ink-secondary">
-              <AlertCircle
-                className="h-3.5 w-3.5 shrink-0 text-accent-blue"
-                aria-hidden="true"
-              />
-              <span>
-                No edition has been published today yet. Showing the latest
-                available edition from{" "}
-                <strong className="font-medium text-ink">
-                  {formatIstDate(latestEdition.editionDateIst, "long")}
-                </strong>
-                .
-              </span>
-            </p>
-          )}
-
-          {latestEdition.executiveSummary && (
-            <p className="mt-4 max-w-[74ch] text-[0.98rem] leading-relaxed text-ink-secondary">
-              {latestEdition.executiveSummary}
-            </p>
-          )}
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              {windowLabel && <span>Reporting window: {windowLabel}</span>}
-              {latestEdition.fullReportUrl && (
-                <a
-                  href={latestEdition.fullReportUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-accent-blue hover:underline"
-                >
-                  <span>Full report</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
+          {editionDetailsOpen && (
+            <div className="mt-2.5 rounded-lg border border-hairline bg-surface px-3.5 py-2.5 text-xs">
+              {activeEdition.executiveSummary && (
+                <p className="max-w-[92ch] leading-relaxed text-ink-secondary">
+                  {activeEdition.executiveSummary}
+                </p>
               )}
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.7rem] text-ink-muted">
+                <span>
+                  Published:{" "}
+                  <strong className="font-medium text-ink-secondary">
+                    {formatIstDate(activeEdition.editionDateIst, "long")}
+                  </strong>
+                </span>
+                {!isActiveFromToday && (
+                  <span>Today IST: {formatIstDate(todayIstKey, "short")}</span>
+                )}
+                {windowLabel && <span>Window: {windowLabel}</span>}
+                {activeEdition.fullReportUrl && (
+                  <a
+                    href={activeEdition.fullReportUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-accent-blue hover:underline"
+                  >
+                    <span>Full report</span>
+                    <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
             </div>
-
-            <Link
-              href="/news"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary transition-colors hover:text-accent-blue"
-            >
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Search past editions</span>
-            </Link>
-          </div>
+          )}
         </section>
 
-        {/* Desktop split-pane layout / Mobile feed-to-article drilldown */}
-        <div className="pt-6 lg:grid lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[minmax(320px,390px)_minmax(0,1fr)] xl:gap-14">
-          {/* Left headline list (sticky on desktop, full feed on mobile) */}
-          <aside
-            aria-label="Edition announcements"
-            className={`${mobileArticleOpen ? "hidden lg:block" : "block"}`}
-          >
-            <div className="lg:sticky lg:top-[5rem] lg:max-h-[calc(100svh-6.5rem)] lg:overflow-y-auto lg:pr-3 hb-scroller">
-              <div className="mb-3 flex items-center justify-between text-[0.72rem] font-medium uppercase tracking-[0.1em] text-ink-muted">
-                <span>In this edition</span>
-                <span className="hidden lg:inline font-normal normal-case tracking-normal">
-                  Use <kbd className="rounded border border-hairline px-1">J</kbd>{" "}
-                  / <kbd className="rounded border border-hairline px-1">K</kbd>
-                </span>
+        {/* Zero-news Published edition empty state */}
+        {editionNews.length === 0 ? (
+          <section className="mx-auto my-10 max-w-lg rounded-xl border border-hairline bg-surface px-6 py-10 text-center shadow-[var(--shadow-subtle)]">
+            <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--example-bg)] text-accent-blue">
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+            </div>
+
+            <h2 className="font-editorial mt-4 text-2xl font-bold leading-snug text-ink">
+              You&apos;re all caught up!
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
+              {isActiveFromToday
+                ? "No significant verified AI announcements today."
+                : `No significant verified AI announcements were published in the ${formatIstDate(activeEdition.editionDateIst, "short")} edition.`}
+            </p>
+
+            {showFallbackLink && fallbackTarget && (
+              <div className="mt-6">
+                <button
+                  type="button"
+                  onClick={() => handleSelectEdition(fallbackTarget.edition.editionId)}
+                  className="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--hb-navy-deep)] px-4 text-xs font-medium text-white transition-opacity hover:opacity-90"
+                >
+                  <span>
+                    Read {formatIstDate(fallbackTarget.edition.editionDateIst, "short")} edition (
+                    {fallbackTarget.count}{" "}
+                    {fallbackTarget.count === 1 ? "story" : "stories"})
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
               </div>
+            )}
 
-              <ul className="divide-y divide-[var(--border)] border-t border-b border-hairline">
-                {editionNews.map((item, idx) => {
-                  const active = selectedItem?.newsId === item.newsId;
-                  const read = hydrated && isRead(item.newsId);
-                  const saved = hydrated && isSaved(item.newsId);
-                  const highPriority = /high|critical|p1/i.test(item.priority);
-
-                  return (
-                    <li key={item.newsId}>
-                      <button
-                        type="button"
-                        onClick={() => handleSelectStory(item)}
-                        aria-current={active ? "true" : undefined}
-                        className={`group relative flex w-full flex-col gap-1.5 px-3 py-4 text-left transition-colors ${
-                          active
-                            ? "lg:bg-surface lg:shadow-[var(--shadow-subtle)]"
-                            : "hover-surface"
-                        }`}
-                      >
-                        {active && (
-                          <span
-                            aria-hidden="true"
-                            className="hidden lg:block lg:absolute lg:inset-y-0 lg:left-0 lg:w-[3px] lg:bg-[var(--hb-crimson)]"
-                          />
-                        )}
-
-                        <div className="flex items-center justify-between gap-2 text-[0.72rem] text-ink-muted">
-                          <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-                            <span className="tabular-nums text-ink-muted">
-                              {String(idx + 1).padStart(2, "0")}
-                            </span>
-                            {highPriority && (
-                              <span
-                                aria-label="Key update"
-                                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--hb-crimson)]"
-                              />
-                            )}
-                            <span className="truncate font-medium text-ink-secondary">
-                              {item.provider || item.category}
-                            </span>
-                          </span>
-
-                          <span className="inline-flex shrink-0 items-center gap-1.5">
-                            {saved && (
-                              <Bookmark
-                                className="h-3 w-3 fill-current text-accent-navy"
-                                aria-label="Saved"
-                              />
-                            )}
-                            {read && (
-                              <CheckCircle2
-                                className="h-3 w-3 text-accent-green"
-                                aria-label="Read"
-                              />
-                            )}
-                            <span>{item.estimatedMinutes}m</span>
-                          </span>
-                        </div>
-
-                        <span
-                          className={`font-editorial block text-[1.06rem] font-bold leading-[1.3] transition-colors ${
+            <div className="mt-4">
+              <Link
+                href="/news"
+                className="text-xs font-medium text-accent-blue hover:underline"
+              >
+                Browse all past announcements &rarr;
+              </Link>
+            </div>
+          </section>
+        ) : (
+          /* Compact split-pane reading layout */
+          <div className="pt-3 lg:grid lg:grid-cols-[minmax(280px,330px)_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[minmax(300px,350px)_minmax(0,1fr)] xl:gap-9">
+            {/* Left compact headline rail */}
+            <aside
+              aria-label="Edition headlines"
+              className={`${mobileArticleOpen ? "hidden lg:block" : "block"}`}
+            >
+              <div className="lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100svh-5.75rem)] lg:overflow-y-auto lg:pr-1 hb-scroller">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <div
+                    role="group"
+                    aria-label="Filter edition stories"
+                    className="inline-flex items-center gap-1"
+                  >
+                    {(
+                      [
+                        { id: "all", label: "All" },
+                        { id: "unread", label: "Unread" },
+                        { id: "key", label: "Key" },
+                      ] as const
+                    ).map(({ id, label }) => {
+                      const active = railFilter === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setRailFilter(id)}
+                          className={`rounded-full px-2.5 py-0.5 text-[0.7rem] font-medium transition-colors ${
                             active
-                              ? "text-ink"
-                              : read
-                                ? "text-ink-secondary group-hover:text-ink"
-                                : "text-ink group-hover:text-accent-blue"
+                              ? "bg-[var(--hb-navy-deep)] text-white"
+                              : "bg-subtle text-ink-muted hover:text-ink"
                           }`}
                         >
-                          {item.headline}
-                        </span>
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                        {item.quickSummary && (
-                          <span className="line-clamp-2 text-xs leading-relaxed text-ink-muted">
-                            {item.quickSummary}
-                          </span>
-                        )}
+                  <span className="hidden text-[0.68rem] text-ink-muted lg:inline">
+                    J / K
+                  </span>
+                </div>
 
-                        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[0.68rem] text-ink-muted">
-                          <span>{item.category}</span>
-                          {item.productOrModel && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span>{item.productOrModel}</span>
-                            </>
-                          )}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+                {visibleRail.length === 0 ? (
+                  <div className="rounded-lg border border-hairline bg-surface px-4 py-6 text-center text-xs text-ink-muted">
+                    No stories match this filter.
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-lg border border-hairline bg-surface">
+                    {visibleRail.map((item) => {
+                      const origIdx = editionNews.findIndex(
+                        (n) => n.newsId === item.newsId,
+                      );
+                      const active = selectedItem?.newsId === item.newsId;
+                      const read = hydrated && isRead(item.newsId);
+                      const saved = hydrated && isSaved(item.newsId);
+                      const highPriority = /high|critical|p1/i.test(item.priority);
 
-              {snapshot.editions.length > 1 && (
-                <div className="mt-5 text-xs text-ink-muted">
-                  <Link
-                    href="/news"
-                    className="font-medium text-accent-blue hover:underline"
-                  >
-                    Explore all {snapshot.editions.length} published editions &rarr;
-                  </Link>
+                      return (
+                        <li key={item.newsId}>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectStory(item)}
+                            aria-current={active ? "true" : undefined}
+                            className={`group relative flex w-full flex-col gap-1 px-3.5 py-3 text-left transition-colors ${
+                              active
+                                ? "lg:bg-[var(--example-bg)]/55"
+                                : "hover-surface"
+                            }`}
+                          >
+                            {active && (
+                              <span
+                                aria-hidden="true"
+                                className="hidden lg:block lg:absolute lg:inset-y-0 lg:left-0 lg:w-[3px] lg:bg-[var(--hb-crimson)]"
+                              />
+                            )}
+
+                            <div className="flex items-center justify-between gap-2 text-[0.68rem] text-ink-muted">
+                              <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                                <span className="tabular-nums">
+                                  {String(origIdx + 1).padStart(2, "0")}
+                                </span>
+                                {highPriority && (
+                                  <span
+                                    aria-label="Key update"
+                                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--hb-crimson)]"
+                                  />
+                                )}
+                                <span className="truncate font-medium text-ink-secondary">
+                                  {item.provider || item.category}
+                                </span>
+                              </span>
+
+                              <span className="inline-flex shrink-0 items-center gap-1">
+                                {saved && (
+                                  <Bookmark
+                                    className="h-3 w-3 fill-current text-accent-navy"
+                                    aria-label="Saved"
+                                  />
+                                )}
+                                {read && (
+                                  <CheckCircle2
+                                    className="h-3 w-3 text-accent-green"
+                                    aria-label="Read"
+                                  />
+                                )}
+                                <span>{item.estimatedMinutes}m</span>
+                              </span>
+                            </div>
+
+                            <span
+                              className={`font-editorial line-clamp-2 text-[0.98rem] font-bold leading-[1.28] transition-colors ${
+                                active
+                                  ? "text-ink"
+                                  : read
+                                    ? "text-ink-secondary group-hover:text-ink"
+                                    : "text-ink group-hover:text-accent-blue"
+                              }`}
+                            >
+                              {item.headline}
+                            </span>
+
+                            <span className="truncate text-[0.68rem] text-ink-muted">
+                              {item.category}
+                              {item.productOrModel ? ` · ${item.productOrModel}` : ""}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {snapshot.editions.length > 1 && (
+                  <div className="mt-3 px-1 text-[0.72rem] text-ink-muted">
+                    <Link
+                      href="/news"
+                      className="font-medium text-accent-blue hover:underline"
+                    >
+                      Browse all {snapshot.editions.length} editions &rarr;
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </aside>
+
+            {/* Right compact interactive article card */}
+            <div
+              ref={readingPaneRef}
+              className={`${mobileArticleOpen ? "block" : "hidden lg:block"} min-w-0`}
+            >
+              {selectedItem && (
+                <div className="rounded-xl border border-hairline bg-surface p-5 shadow-[var(--shadow-subtle)] sm:p-7">
+                  <ArticleView
+                    key={selectedItem.newsId}
+                    item={selectedItem}
+                    allNews={snapshot.news}
+                    onBack={
+                      mobileArticleOpen
+                        ? () => setMobileArticleOpen(false)
+                        : undefined
+                    }
+                    backLabel="Back to brief"
+                    onSelectRelated={(rel) => handleSelectStory(rel)}
+                    onPrev={prevItem ? () => handleSelectStory(prevItem) : undefined}
+                    onNext={nextItem ? () => handleSelectStory(nextItem) : undefined}
+                    prevTitle={prevItem?.headline}
+                    nextTitle={nextItem?.headline}
+                  />
                 </div>
               )}
             </div>
-          </aside>
-
-          {/* Right reading pane (hidden on mobile unless a story is opened) */}
-          <div
-            ref={readingPaneRef}
-            className={`${mobileArticleOpen ? "block" : "hidden lg:block"} min-w-0`}
-          >
-            {selectedItem && (
-              <div className="rounded-xl border border-hairline bg-surface p-5 shadow-[var(--shadow-subtle)] sm:p-8 lg:p-10">
-                <ArticleView
-                  item={selectedItem}
-                  allNews={snapshot.news}
-                  onBack={
-                    mobileArticleOpen
-                      ? () => setMobileArticleOpen(false)
-                      : undefined
-                  }
-                  backLabel="Back to The Daily Brief"
-                  onSelectRelated={(rel) => handleSelectStory(rel)}
-                />
-              </div>
-            )}
           </div>
-        </div>
+        )}
       </div>
     </>
   );

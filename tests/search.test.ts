@@ -55,5 +55,6 @@ describe("searchNews", () => {
     expect(text).toContain(item.headline);
     expect(text).toContain(item.clientApplication);
     expect(text).toContain("Illustrative example (hypothetical):");
+    expect(text).toContain("validation before making client commitments");
   });
 });

@@ -23,6 +23,7 @@
 *.pem
 *.key
 *service-account*.json
+daily-llm-news-*.json
 
 # Debug
 npm-debug.log*

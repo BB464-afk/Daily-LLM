@@ -31,16 +31,15 @@ export function SavedWorkspace({ snapshot }: SavedWorkspaceProps) {
   }, [filter, savedItems, isRead]);
 
   return (
-    <div className="mx-auto max-w-[960px] px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">
-      <header className="border-b border-hairline pb-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto max-w-[920px] px-4 pt-5 sm:px-6 lg:px-8">
+      <header className="border-b border-hairline pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="font-editorial text-[2rem] font-bold leading-tight tracking-[-0.015em] text-ink sm:text-[2.4rem]">
+            <h1 className="font-editorial text-[1.75rem] font-bold leading-none tracking-[-0.015em] text-ink sm:text-[2rem]">
               Saved
             </h1>
-            <p className="mt-2 text-sm text-ink-secondary">
-              Announcements you bookmarked for later reading, meetings, or
-              solution design.
+            <p className="mt-1.5 text-xs text-ink-muted">
+              Device-specific bookmarks for your account.
             </p>
           </div>
 
@@ -48,13 +47,13 @@ export function SavedWorkspace({ snapshot }: SavedWorkspaceProps) {
             <div
               role="group"
               aria-label="Filter saved announcements"
-              className="inline-flex rounded-md border border-hairline bg-subtle p-0.5 text-xs font-medium"
+              className="inline-flex rounded-full border border-hairline bg-subtle p-0.5 text-xs font-medium"
             >
               <button
                 type="button"
                 aria-pressed={filter === "all"}
                 onClick={() => setFilter("all")}
-                className={`rounded px-3 py-1.5 transition-colors ${
+                className={`rounded-full px-3 py-1 transition-colors ${
                   filter === "all"
                     ? "bg-surface text-ink shadow-[var(--shadow-subtle)]"
                     : "text-ink-muted hover:text-ink"
@@ -66,7 +65,7 @@ export function SavedWorkspace({ snapshot }: SavedWorkspaceProps) {
                 type="button"
                 aria-pressed={filter === "unread"}
                 onClick={() => setFilter("unread")}
-                className={`rounded px-3 py-1.5 transition-colors ${
+                className={`rounded-full px-3 py-1 transition-colors ${
                   filter === "unread"
                     ? "bg-surface text-ink shadow-[var(--shadow-subtle)]"
                     : "text-ink-muted hover:text-ink"
@@ -77,72 +76,67 @@ export function SavedWorkspace({ snapshot }: SavedWorkspaceProps) {
             </div>
           )}
         </div>
-
-        <p className="mt-3 text-xs text-ink-muted">
-          Saved items are stored locally in this browser for your account and do
-          not sync across devices.
-        </p>
       </header>
 
       {!hydrated ? (
-        <div className="my-10 space-y-4">
-          <div className="h-20 rounded-lg bg-subtle animate-pulse" />
-          <div className="h-20 rounded-lg bg-subtle animate-pulse" />
+        <div className="my-6 space-y-3">
+          <div className="h-16 rounded-lg bg-subtle animate-pulse" />
+          <div className="h-16 rounded-lg bg-subtle animate-pulse" />
         </div>
       ) : savedItems.length === 0 ? (
-        <div className="my-12 rounded-xl border border-hairline bg-surface px-6 py-12 text-center">
-          <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-subtle text-ink-muted">
-            <Bookmark className="h-5 w-5" aria-hidden="true" />
+        <div className="my-10 rounded-xl border border-hairline bg-surface px-6 py-10 text-center">
+          <div className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-subtle text-ink-muted">
+            <Bookmark className="h-4.5 w-4.5" aria-hidden="true" />
           </div>
-          <h2 className="font-editorial mt-4 text-xl font-bold text-ink">
-            Your reading list is empty
+          <h2 className="font-editorial mt-3 text-lg font-bold text-ink">
+            No saved stories yet
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-ink-secondary">
-            Tap Save on any announcement you want to revisit before a client
-            discussion, discovery session, or solution review.
+          <p className="mx-auto mt-1 max-w-sm text-xs text-ink-secondary">
+            Tap Save on any announcement to keep it handy for client meetings or
+            discovery calls.
           </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <div className="mt-5 flex justify-center gap-2.5">
             <Link
               href="/today"
-              className="inline-flex h-9 items-center rounded-md bg-[var(--hb-navy-deep)] px-4 text-sm font-medium text-white transition-opacity hover:opacity-90"
+              className="inline-flex h-8.5 items-center rounded-full bg-[var(--hb-navy-deep)] px-4 text-xs font-medium text-white hover:opacity-90"
             >
-              Read Today&apos;s brief
+              Open Today
             </Link>
             <Link
               href="/news"
-              className="inline-flex h-9 items-center rounded-md border border-hairline bg-surface px-4 text-sm font-medium text-ink-secondary hover-surface hover:text-ink"
+              className="inline-flex h-8.5 items-center rounded-full border border-hairline bg-canvas px-4 text-xs font-medium text-ink-secondary hover-surface hover:text-ink"
             >
-              Browse All news
+              All news
             </Link>
           </div>
         </div>
       ) : filteredItems.length === 0 ? (
-        <div className="my-12 rounded-xl border border-hairline bg-surface px-6 py-10 text-center">
-          <p className="text-sm text-ink-secondary">
-            You&apos;ve read every saved announcement.
+        <div className="my-10 rounded-xl border border-hairline bg-surface px-6 py-8 text-center">
+          <p className="text-xs text-ink-secondary">
+            You&apos;ve read every saved story.
           </p>
           <button
             type="button"
             onClick={() => setFilter("all")}
-            className="mt-4 inline-flex h-9 items-center rounded-md border border-hairline bg-surface px-4 text-sm font-medium text-ink hover-surface"
+            className="mt-3 inline-flex h-8 items-center rounded-full border border-hairline bg-canvas px-3.5 text-xs font-medium text-ink hover-surface"
           >
-            Show all saved
+            Show all
           </button>
         </div>
       ) : (
-        <ul className="mt-2 divide-y divide-[var(--border)]">
+        <ul className="mt-1 divide-y divide-[var(--border)]">
           {filteredItems.map((item) => {
             const read = isRead(item.newsId);
             return (
               <li
                 key={item.newsId}
-                className="flex items-start justify-between gap-4 py-5"
+                className="flex items-start justify-between gap-3 py-3.5"
               >
                 <Link
                   href={`/news/${encodeURIComponent(item.newsId)}`}
                   className="group min-w-0 flex-1"
                 >
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
+                  <div className="flex flex-wrap items-center gap-x-2 text-[0.7rem] text-ink-muted">
                     <span className="font-medium text-ink-secondary">
                       {item.provider || item.category}
                     </span>
@@ -163,28 +157,22 @@ export function SavedWorkspace({ snapshot }: SavedWorkspaceProps) {
                     )}
                   </div>
 
-                  <h2 className="font-editorial mt-1.5 inline-flex items-start gap-1.5 text-xl font-bold leading-snug text-ink group-hover:text-accent-blue">
+                  <h2 className="font-editorial mt-1 inline-flex items-start gap-1 text-[1.08rem] font-bold leading-snug text-ink group-hover:text-accent-blue">
                     <span>{item.headline}</span>
                     <ArrowUpRight
-                      className="mt-1.5 h-4 w-4 shrink-0 text-ink-muted group-hover:text-accent-blue"
+                      className="mt-1 h-3.5 w-3.5 shrink-0 text-ink-muted group-hover:text-accent-blue"
                       aria-hidden="true"
                     />
                   </h2>
-
-                  {item.quickSummary && (
-                    <p className="mt-1.5 line-clamp-2 max-w-[70ch] text-sm leading-relaxed text-ink-secondary">
-                      {item.quickSummary}
-                    </p>
-                  )}
                 </Link>
 
                 <button
                   type="button"
                   onClick={() => toggleSaved(item.newsId)}
                   aria-label={`Remove "${item.headline}" from Saved`}
-                  className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover-surface hover:text-accent-brand"
+                  className="mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover-surface hover:text-accent-brand"
                 >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </li>
             );

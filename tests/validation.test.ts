@@ -108,6 +108,23 @@ describe("parseRepositorySheets", () => {
     expect(formatIstDate("2026-12-21", "short")).toContain("2026");
   });
 
+  it("skips empty Published editions when selecting latestEdition", () => {
+    const result = parseRepositorySheets({
+      editionRows: [
+        ["Edition ID", "Edition date (IST)", "Edition title", "Publication status"],
+        ["ED-EMPTY", "2026-12-26", "Empty Edition", "Published"],
+        ["ED-WITH-NEWS", "2026-12-25", "Active Edition", "Published"],
+      ],
+      newsRows: [
+        ["News ID", "Edition ID", "Headline", "Verification status", "Publication status"],
+        ["N-1", "ED-WITH-NEWS", "Real story", "Verified", "Published"],
+      ],
+      sourceRows: [],
+    });
+
+    expect(result.latestEdition?.editionId).toBe("ED-WITH-NEWS");
+  });
+
   it("sanitizes unsafe URLs and classifies example types", () => {
     expect(sanitizeExternalUrl("javascript:alert(1)")).toBe("");
     expect(sanitizeExternalUrl("data:text/html,hi")).toBe("");

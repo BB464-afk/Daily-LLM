@@ -47,6 +47,12 @@ export interface NewsItem {
   example: string;
   exampleKind: ExampleKind;
   clientApplication: string;
+  /** Column X: "What is the tool / model?" (optional for backward compatibility) */
+  whatIsIt: string;
+  /** Column Y: "What's new?" (optional for backward compatibility) */
+  whatsNew: string;
+  /** Column Z: "Competitive comparison" (optional for backward compatibility) */
+  competitiveComparison: string;
   sources: SourceRef[];
   estimatedMinutes: number;
 }
@@ -74,6 +80,9 @@ export type SearchMatchField =
   | "provider"
   | "productOrModel"
   | "quickSummary"
+  | "whatIsIt"
+  | "whatsNew"
+  | "competitiveComparison"
   | "example"
   | "clientApplication"
   | "businessRelevance"
